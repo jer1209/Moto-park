@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="機車停車" />
+  <meta name="theme-color" content="#2563EB" id="meta-theme-color" />
+  <title>機車停車位置記錄</title>
+
+  <!-- 動態產生 iPhone 主畫面圖示 (Apple Touch Icon) 與 PWA Manifest -->
+  <link rel="apple-touch-icon" id="apple-touch-icon" />
+  <link rel="manifest" id="pwa-manifest" />
+
+  <style>
+    :root {
+      --primary: #2563EB;
+      --primary-hover: #1D4ED8;
+      --primary-soft: #DBEAFE;
+      --bg-page: #F1F5F9;
+      --bg-card: #FFFFFF;
+      --bg-input: #F8FAFC;
+      --text-main: #0F172A;
+      --text-sub: #64748B;
+      --border: #E2E8F0;
+      --green: #10B981;
+      --green-soft: #D1FAE5;
+      --amber: #F59E0B;
+      --danger: #EF4444;
+      --shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+
+    body.dark {
+      --primary: #3B82F6;
+      --primary-hover: #60A5FA;
+      --primary-soft: #1E3A8A;
+      --bg-page: #0B1120;
+      --bg-card: #1E293B;
+      --bg-input: #0F172A;
+      --text-main: #F8FAFC;
+      --text-sub: #94A3B8;
+      --border: #334155;
+      --green: #34D399;
+      --green-soft: #064E3B;
+      --amber: #FBBF24;
+      --danger: #F87171;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(82px + env(safe-area-inset-bottom));
+      transition: background-color 0.2s, color 0.2s;
+    }
+
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 14px 16px;
+    }
+
+    /* 頂部列 */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .header-title h1 {
+      font-size: 20px;
+      font-weight: 800;
+      margin: 0;
+      letter-spacing: -0.3px;
+    }
+
+    .header-title p {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin: 2px 0 0;
+    }
+
+    .btn-icon {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* 車輛橫向切換列 */
+    .vehicle-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 6px;
+      scrollbar-width: none;
+    }
+    .vehicle-bar::-webkit-scrollbar { display: none; }
+
+    .vehicle-chip {
+      flex-shrink: 0;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .vehicle-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.28);
+    }
+
+    /* 卡片 */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .status-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .badge-vehicle {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .status-time {
+      color: var(--text-sub);
+    }
+
+    .spot-title {
+      font-size: 21px;
+      font-weight: 800;
+      margin: 4px 0;
+      line-height: 1.3;
+    }
+
+    .spot-note {
+      font-size: 14px;
+      color: var(--text-sub);
+      margin: 2px 0 8px;
+    }
+
+    .spot-coords {
+      font-size: 12px;
+      color: var(--text-sub);
+      background: var(--bg-input);
+      padding: 6px 10px;
+      border-radius: 8px;
+      display: inline-block;
+      margin-bottom: 12px;
+    }
+
+    /* 按鈕 */
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .btn-green {
+      background: var(--green);
+      color: #FFFFFF;
+    }
+
+    .btn-outline {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+
+    /* GPS 列 */
+    .gps-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      gap: 8px;
+    }
+
+    .gps-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary);
+      line-height: 1.35;
+    }
+
+    .btn-small {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    /* 表單 */
+    .label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .select-box, .input-box {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1.5px solid var(--border);
+      color: var(--text-main);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 15px;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .select-box:focus, .input-box:focus {
+      border-color: var(--primary);
+    }
+
+    /* 快捷標籤 */
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .quick-chip {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .quick-chip:active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    /* 管理列表 */
+    .manage-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .rank-badge {
+      width: 28px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--primary);
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .count-tag {
+      font-size: 12px;
+      color: var(--text-sub);
+      width: 42px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .btn-del {
+      background: transparent;
+      border: 1px solid var(--danger);
+      color: var(--danger);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 底部導覽列 */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+      z-index: 50;
+    }
+
+    .nav-item {
+      background: none;
+      border: none;
+      color: var(--text-sub);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      padding: 4px 20px;
+    }
+
+    .nav-item.active {
+      color: var(--primary);
+    }
+
+    .nav-icon {
+      font-size: 20px;
+    }
+
+    /* iOS 加入主畫面提示橫幅 */
+    .ios-banner {
+      background: var(--primary-soft);
+      border: 1px solid var(--primary);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      display: none;
+    }
+
+    .toast {
+      position: fixed;
+      top: calc(16px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: #0F172A;
+      color: #FFFFFF;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+      transition: transform 0.25s ease;
+      z-index: 100;
+      white-space: nowrap;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div id="toast" class="toast">已儲存</div>
+
+  <div class="container">
+    <!-- 頂部標題與主題切換 -->
+    <div class="header">
+      <div class="header-title">
+        <h1>🛵 機車停車位置記錄</h1>
+        <p>常用地點自動排序・iPhone 離線可用</p>
+      </div>
+      <button id="btn-theme" class="btn-icon" onclick="toggleTheme()">🌙 深色</button>
+    </div>
+
+    <!-- iPhone Safari 加入主畫面提示（僅在一般瀏覽器開啟時顯示） -->
+    <div id="ios-install-banner" class="ios-banner">
+      <strong>📲 安裝到 iPhone 主畫面：</strong><br />
+      點擊 Safari 下方中間的 <strong>「分享 (□↑)」</strong> 圖示 → 往下滑點選 <strong>「加入主畫面」</strong>，即可像原生 App 一樣全螢幕與離線使用！
+    </div>
+
+    <!-- 多車輛切換橫向列 -->
+    <div id="vehicle-bar" class="vehicle-bar"></div>
+
+    <!-- 分頁 1：停車記錄主畫面 -->
+    <div id="view-record">
+      <!-- 目前車輛停放狀態卡片 -->
+      <div class="card">
+        <div class="status-header">
+          <span id="status-vehicle-label" class="badge-vehicle">🛵 白牌速克達・目前停放</span>
+          <span id="status-time" class="status-time">尚未記錄</span>
+        </div>
+        <div id="status-spot" class="spot-title">尚無停車紀錄</div>
+        <div id="status-note" class="spot-note">請在下方選擇位置並儲存</div>
+        <div>
+          <span id="status-coords" class="spot-coords">📍 GPS 座標：尚未取得</span>
+        </div>
+        <button class="btn btn-green" onclick="openGoogleMapsNav()">
+          🧭 開啟 Google Maps 導航找這台車
+        </button>
+      </div>
+
+      <!-- 記錄新停車位置卡片 -->
+      <div class="card">
+        <div class="gps-row">
+          <div id="gps-status-text" class="gps-text">📡 正在自動抓取 GPS 定位...</div>
+          <button class="btn-small" onclick="fetchGPS()">重新定位</button>
+        </div>
+
+        <label class="label" for="spot-select">選擇常用位置（愈常選自動排愈上面）</label>
+        <select id="spot-select" class="select-box" onchange="onSpotSelectChange()"></select>
+
+        <!-- 選單沒有時的臨時自訂輸入框 -->
+        <div id="custom-spot-wrap" class="hidden">
+          <label class="label" for="custom-spot-input">輸入臨時停車位置名稱</label>
+          <input id="custom-spot-input" class="input-box" type="text" placeholder="例如：全聯門口、捷運站2號出口" />
+        </div>
+
+        <label class="label">詳細位置註記（可點快捷標籤或自行輸入）</label>
+        <div id="quick-chips" class="chips-wrap"></div>
+        <input id="note-input" class="input-box" type="text" placeholder="例如：電線桿旁第3台、柱子 B12 旁邊" />
+
+        <button class="btn btn-primary" onclick="saveParkingRecord()">
+          ✅ 儲存本次停車位置
+        </button>
+      </div>
+    </div>
+
+    <!-- 分頁 2：常用位置與車輛管理 -->
+    <div id="view-settings" class="hidden">
+      <!-- 車輛管理 -->
+      <div class="card">
+        <label class="label" style="font-size:16px;">🏍️ 我的車輛管理</label>
+        <p style="font-size:12px; color:var(--text-sub); margin:0 0 12px;">每台車都會獨立記錄各自停放的位置與 GPS 座標</p>
+        <div id="manage-vehicles-list"></div>
+        <div class="manage-row" style="margin-top:10px; margin-bottom:0;">
+          <input id="new-vehicle-input" class="input-box" style="margin-bottom:0;" type="text" placeholder="新增車輛名稱（如：買菜車）" />
+          <button class="btn btn-primary" style="width:auto; padding:12px 18px; flex-shrink:0;" onclick="addVehicle()">新增</button>
+        </div>
+      </div>
+
+      <!-- 8 個常用停車位置 -->
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <label class="label" style="font-size:15px; margin:0;">📍 8 個常用位置（依次數排序）</label>
+          <button class="btn-small" onclick="resetSpotCounts()">歸零次數</button>
+        </div>
+        <div id="manage-spots-list"></div>
+        <button class="btn btn-primary" style="margin-top:10px;" onclick="saveEditedSpots()">
+          💾 儲存常用位置名稱
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部導覽列 -->
+  <nav class="bottom-nav">
+    <button id="nav-record" class="nav-item active" onclick="switchTab('record')">
+      <span class="nav-icon">📍</span>
+      <span>停車記錄</span>
+    </button>
+    <button id="nav-settings" class="nav-item" onclick="switchTab('settings')">
+      <span class="nav-icon">⚙️</span>
+      <span>常用位置與車輛</span>
+    </button>
+  </nav>
+
+  <script>
+    // 1. 動態生成 App 圖示 (Canvas -> PNG DataURL) 供 iPhone 加入主畫面使用
+    (function setupPWAMeta() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#2563EB';
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.font = '260px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🛵', 256, 272);
+      const iconUrl = canvas.toDataURL('image/png');
+      document.getElementById('apple-touch-icon').href = iconUrl;
+
+      const manifest = {
+        name: '機車停車位置記錄',
+        short_name: '機車停車',
+        start_url: './',
+        display: 'standalone',
+        background_color: '#0B1120',
+        theme_color: '#2563EB',
+        icons: [{ src: iconUrl, sizes: '512x512', type: 'image/png' }]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      document.getElementById('pwa-manifest').href = URL.createObjectURL(blob);
+
+      // 註冊內嵌 Service Worker 實現 iOS 完全離線快取
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        const swCode = `
+          const CACHE_NAME = 'moto-park-pwa-v1';
+          self.addEventListener('install', e => {
+            e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./'])));
+            self.skipWaiting();
+          });
+          self.addEventListener('fetch', e => {
+            e.respondWith(
+              fetch(e.request).then(res => {
+                const copy = res.clone();
+                caches.open(CACHE_NAME).then(c => c.put(e.request, copy));
+                return res;
+              }).catch(() => caches.match(e.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+      }
+
+      // 偵測是否為 iPhone Safari 且尚未加入主畫面
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+      if (isIOS && !isStandalone) {
+        document.getElementById('ios-install-banner').style.display = 'block';
+      }
+    })();
+
+    // 2. 資料狀態與本機儲存 (localStorage)
+    const STORAGE_KEY = 'moto_park_ios_pwa_v1';
+    const defaultSpots = [
+      { id: 1, name: '家門口騎樓', count: 0 },
+      { id: 2, name: '巷口機車停車格', count: 0 },
+      { id: 3, name: '對面超商旁', count: 0 },
+      { id: 4, name: '地下室 B1 機車區', count: 0 },
+      { id: 5, name: '捷運站出口旁', count: 0 },
+      { id: 6, name: '公司樓下停車區', count: 0 },
+      { id: 7, name: '公園旁人行道車格', count: 0 },
+      { id: 8, name: '鄰居騎樓側邊', count: 0 }
+    ];
+
+    const quickNotes = ['電線桿旁', '有遮雨棚', '最内側角落', '監視器下方', '靠近出口', '紅色機車旁', '柱子旁邊', '人行道車格'];
+
+    let state = loadState();
+    let currentLat = 0;
+    let currentLng = 0;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        theme: 'light',
+        selectedVehicleId: 'v1',
+        vehicles: [
+          { id: 'v1', name: '🛵 白牌速克達', spotName: '尚未記錄', note: '', lat: 0, lng: 0, updatedAt: '尚未記錄' },
+          { id: 'v2', name: '🏍️ 假日重機', spotName: '尚未記錄', note: '', lat: 0, lng: 0, updatedAt: '尚未記錄' }
+        ],
+        spots: defaultSpots
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getSortedSpots() {
+      return [...state.spots].sort((a, b) => (b.count - a.count) || (a.id - b.id));
+    }
+
+    function getSelectedVehicle() {
+      return state.vehicles.find(v => v.id === state.selectedVehicleId) || state.vehicles[0];
+    }
+
+    // 3. 主題切換
+    function applyTheme() {
+      const isDark = state.theme === 'dark';
+      document.body.classList.toggle('dark', isDark);
+      document.getElementById('btn-theme').textContent = isDark ? '☀️ 淺色' : '🌙 深色';
+      document.getElementById('meta-theme-color').content = isDark ? '#0B1120' : '#2563EB';
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      applyTheme();
+    }
+
+    // 4. 畫面渲染
+    function renderAll() {
+      applyTheme();
+      renderVehicleBar();
+      renderCurrentVehicleCard();
+      renderSpotDropdown();
+      renderQuickChips();
+      renderManageVehicles();
+      renderManageSpots();
+    }
+
+    function renderVehicleBar() {
+      const bar = document.getElementById('vehicle-bar');
+      bar.innerHTML = state.vehicles.map(v => `
+        <button class="vehicle-chip ${v.id === state.selectedVehicleId ? 'active' : ''}"
+                onclick="selectVehicle('${v.id}')">
+          ${escapeHtml(v.name)}
+        </button>
+      `).join('');
+    }
+
+    function selectVehicle(id) {
+      state.selectedVehicleId = id;
+      saveState();
+      renderVehicleBar();
+      renderCurrentVehicleCard();
+    }
+
+    function renderCurrentVehicleCard() {
+      const v = getSelectedVehicle();
+      document.getElementById('status-vehicle-label').textContent = `${v.name}・目前停放`;
+      document.getElementById('status-time').textContent = `更新：${v.updatedAt}`;
+      document.getElementById('status-spot').textContent = v.spotName;
+      document.getElementById('status-note').textContent = v.note ? `註記：${v.note}` : '註記：（無）';
+      document.getElementById('status-coords').textContent = (v.lat && v.lng)
+        ? `📍 GPS 座標：${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}`
+        : '📍 GPS 座標：尚未取得';
+    }
+
+    function renderSpotDropdown() {
+      const sorted = getSortedSpots();
+      const select = document.getElementById('spot-select');
+      let html = sorted.map((s, idx) => {
+        const countLabel = s.count > 0 ? `（已停 ${s.count} 次）` : '';
+        return `<option value="${s.id}">${idx + 1}. ${escapeHtml(s.name)}${countLabel}</option>`;
+      }).join('');
+      html += `<option value="CUSTOM">➕ 選單沒有（自行輸入臨時位置）</option>`;
+      select.innerHTML = html;
+      onSpotSelectChange();
+    }
+
+    function onSpotSelectChange() {
+      const val = document.getElementById('spot-select').value;
+      const wrap = document.getElementById('custom-spot-wrap');
+      wrap.classList.toggle('hidden', val !== 'CUSTOM');
+    }
+
+    function renderQuickChips() {
+      const wrap = document.getElementById('quick-chips');
+      wrap.innerHTML = quickNotes.map(label => `
+        <button type="button" class="quick-chip" onclick="appendQuickNote('${label}')">+ ${label}</button>
+      `).join('');
+    }
+
+    function appendQuickNote(label) {
+      const input = document.getElementById('note-input');
+      const cur = input.value.trim();
+      input.value = cur ? `${cur}、${label}` : label;
+    }
+
+    // 5. GPS 定位與儲存
+    function fetchGPS() {
+      const el = document.getElementById('gps-status-text');
+      if (!navigator.geolocation) {
+        el.textContent = '⚠️ 此瀏覽器不支援 GPS 定位';
+        return;
+      }
+      el.textContent = '📡 正在自動抓取 GPS 定位...';
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          currentLat = pos.coords.latitude;
+          currentLng = pos.coords.longitude;
+          el.textContent = `✅ 已取得 GPS：${currentLat.toFixed(5)}, ${currentLng.toFixed(5)}`;
+        },
+        err => {
+          el.textContent = '⚠️ 無法取得定位（請確認 Safari 已允許定位權限）';
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    function saveParkingRecord() {
+      const selectVal = document.getElementById('spot-select').value;
+      let chosenName = '';
+
+      if (selectVal === 'CUSTOM') {
+        chosenName = document.getElementById('custom-spot-input').value.trim();
+        if (!chosenName) {
+          showToast('⚠️ 請輸入臨時停車位置名稱');
+          return;
+        }
+      } else {
+        const spotId = Number(selectVal);
+        const spot = state.spots.find(s => s.id === spotId);
+        if (spot) {
+          chosenName = spot.name;
+          spot.count += 1;
+        }
+      }
+
+      const note = document.getElementById('note-input').value.trim();
+      const v = getSelectedVehicle();
+      const now = new Date();
+      const timeStr = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      v.spotName = chosenName;
+      v.note = note;
+      if (currentLat !== 0 && currentLng !== 0) {
+        v.lat = currentLat;
+        v.lng = currentLng;
+      }
+      v.updatedAt = timeStr;
+
+      saveState();
+      renderAll();
+      showToast(`✅ 已儲存「${v.name}」停車位置！`);
+    }
+
+    function openGoogleMapsNav() {
+      const v = getSelectedVehicle();
+      if (v.spotName === '尚未記錄' && !v.lat) {
+        showToast('⚠️ 這台車尚未記錄停車位置');
+        return;
+      }
+      let url = '';
+      if (v.lat && v.lng) {
+        url = `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}&travelmode=walking`;
+      } else {
+        url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v.spotName)}`;
+      }
+      window.open(url, '_blank');
+    }
+
+    // 6. 車輛與常用地點管理
+    function renderManageVehicles() {
+      const list = document.getElementById('manage-vehicles-list');
+      list.innerHTML = state.vehicles.map(v => `
+        <div class="manage-row">
+          <div style="flex:1; font-size:14px; font-weight:600;">
+            ${escapeHtml(v.name)} <span style="font-size:12px; color:var(--text-sub); font-weight:400;">(${escapeHtml(v.spotName)})</span>
+          </div>
+          ${state.vehicles.length > 1 ? `<button class="btn-del" onclick="deleteVehicle('${v.id}')">刪除</button>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function addVehicle() {
+      const input = document.getElementById('new-vehicle-input');
+      const name = input.value.trim();
+      if (!name) {
+        showToast('⚠️ 請輸入車輛名稱');
+        return;
+      }
+      const newId = 'v_' + Date.now();
+      state.vehicles.push({
+        id: newId,
+        name: `🏍️ ${name}`,
+        spotName: '尚未記錄',
+        note: '',
+        lat: 0,
+        lng: 0,
+        updatedAt: '尚未記錄'
+      });
+      state.selectedVehicleId = newId;
+      input.value = '';
+      saveState();
+      renderAll();
+      showToast(`✅ 已新增車輛：${name}`);
+    }
+
+    function deleteVehicle(id) {
+      if (state.vehicles.length <= 1) return;
+      state.vehicles = state.vehicles.filter(v => v.id !== id);
+      if (state.selectedVehicleId === id) {
+        state.selectedVehicleId = state.vehicles[0].id;
+      }
+      saveState();
+      renderAll();
+      showToast('已刪除車輛');
+    }
+
+    function renderManageSpots() {
+      const sorted = getSortedSpots();
+      const list = document.getElementById('manage-spots-list');
+      list.innerHTML = sorted.map((s, idx) => `
+        <div class="manage-row">
+          <span class="rank-badge">#${idx + 1}</span>
+          <input class="input-box spot-edit-input" data-id="${s.id}" style="margin-bottom:0; padding:10px 12px;" value="${escapeHtml(s.name)}" />
+          <span class="count-tag">${s.count}次</span>
+        </div>
+      `).join('');
+    }
+
+    function saveEditedSpots() {
+      const inputs = document.querySelectorAll('.spot-edit-input');
+      inputs.forEach(inp => {
+        const id = Number(inp.dataset.id);
+        const target = state.spots.find(s => s.id === id);
+        if (target && inp.value.trim()) {
+          target.name = inp.value.trim();
+        }
+      });
+      saveState();
+      renderAll();
+      showToast('✅ 常用位置名稱已儲存！');
+    }
+
+    function resetSpotCounts() {
+      state.spots.forEach(s => s.count = 0);
+      saveState();
+      renderAll();
+      showToast('已歸零所有選擇次數');
+    }
+
+    // 7. 分頁切換與工具函式
+    function switchTab(tab) {
+      document.getElementById('view-record').classList.toggle('hidden', tab !== 'record');
+      document.getElementById('view-settings').classList.toggle('hidden', tab !== 'settings');
+      document.getElementById('nav-record').classList.toggle('active', tab === 'record');
+      document.getElementById('nav-settings').classList.toggle('active', tab === 'settings');
+      if (tab === 'settings') {
+        renderManageVehicles();
+        renderManageSpots();
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // 初始化
+    renderAll();
+    fetchGPS();
+  </script>
+</body>
+</html>
